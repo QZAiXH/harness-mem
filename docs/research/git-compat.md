@@ -1,6 +1,6 @@
 # Git 2.25+ 历史查询、对象隔离与离线兼容事实
 
-研究日期为 2026-12-02，对应 [工单 #2](https://github.com/QZAiXH/harness-mem/issues/2)。依据《下一代Agent记忆与自进化开发计划》§二.3、§二.4、T1/T3/T8，以及《蓝图》§三、§四。产品取舍交由后续工单确认。
+研究日期为 2026-12-02，对应 [核实 Git 2.25+ 的历史查询、对象隔离与离线兼容事实](https://github.com/QZAiXH/harness-mem/issues/2)。依据《下一代Agent记忆与自进化开发计划》§二.3、§二.4、T1/T3/T8，以及《蓝图》§三、§四。产品取舍交由后续工单确认。
 
 主要修订点有三项。上游 2.25.0 已支持 `--show-object-format`。仅以 `>=2.45` 判断全面禁懒拉取能力存在漏洞。旧版 promisor 检测遗漏了 `remote.*.partialclonefilter`。下面将固定版本文献、本机实测与未来验收分别标明。
 
@@ -13,7 +13,7 @@
 | 禁懒拉取版本 | 主线 **v2.45.0** 在环境初始化中读取 `GIT_NO_LAZY_FETCH`，v2.44.0 无此处理。但 v2.45.0 的 diff/改名预取可直接调用 `promisor_remote_get_direct`，其 fetch 入口尚未检查该变量。**v2.45.1** 补上入口检查，已核对的维护回补低至 **v2.39.4**。[^lazy] | `>=2.45` 无法单独支撑所有查询零外联，尤其原文使用 `-M`。此漏洞路径属于源码结论，未运行 2.45.0 二进制。 |
 | 旧版 partial clone | v2.25.0 的 promisor 初始化同时读取 `extensions.partialclone`、值为真的 `remote.*.promisor`、**`remote.*.partialclonefilter`**。最后一项单独存在也会创建 promisor remote。`rev-list --objects --missing=print` 在解析修订参数前关闭自身 `fetch_if_missing`，输出 `?<oid>` 表示缺对象。[^partial] | 旧版预检必须覆盖三种入口及有效 include/worktree 配置。该命令只约束本次遍历，不能保证后续 diff/cat-file 的行为。 |
 | 完整区间与主线 | `BASE..HEAD` 是 HEAD 可达且 BASE 不可达的提交集合。`--first-parent` 只沿第一父提交继续。`diff-tree -m` 分别比较各父，`--root` 使根提交相对空树产生差异。[^history] | 脱敏先枚举完整区间，再逐提交扫描。主线证据先检查提交属于 `BASE` 的第一父链，再比较它与第一父的树。Git 父序本身不证明团队审批或目标分支选择正确。 |
-| blob、改名与模式 | raw diff 同时给出旧新 mode、OID 和状态。`-M` 进行改名检测，纯改名可以保持 OID 不变，执行位变化也可产生 `M` 而 blob 不变。[^diff] | “内容改变”须比较 OID。纯改名是否满足“新路径新增”，交由目标分支/历史工单决定。扫描保留路径与 blob 的组合。 |
+| blob、改名与模式 | raw diff 同时给出旧新 mode、OID 和状态。`-M` 进行改名检测，纯改名可以保持 OID 不变，执行位变化也可产生 `M` 而 blob 不变。[^diff] | “内容改变”须比较 OID。纯改名是否满足“新路径新增”，交由[明确目标分支解析与主线历史证据的使用规则](https://github.com/QZAiXH/harness-mem/issues/8)决定。扫描保留路径与 blob 的组合。 |
 | Hook 路径与 index | 相对 `core.hooksPath` 以 Hook 执行目录为基准，非裸仓 pre-commit 的执行目录为工作树根。v2.25.0 的部分提交生成临时 index，并将其路径通过 `GIT_INDEX_FILE` 传给 Hook。`--show-origin` 在 2.25 可用，`--show-scope` 在 2.26 才加入。[^hook] | 安装器读取真实有效配置并追溯来源，2.25 需要来源/作用域查询降级。包装器及其后置扫描必须继承真实 index。配置作用域与路径是否跨仓共享需分别判断。 |
 
 当前环境为 macOS 27.2.1（26B131）、arm64、`git version 2.54.0 (Apple Git-157)`。实验均在独立临时仓执行。以下是实际结果，历史版本仅做源码核对。
@@ -33,9 +33,9 @@
 原文建议按以下位置修改。
 
 - **开发计划 §二.3 与 T8**修正格式探测版本描述，将回显测试标为能力降级路径。**§二.3 与 T3**补充 lazy-fetch 引入、维护回补和 2.45.0 直接预取缺口，补齐 promisor 检测及 include/alternates 边界。《蓝图》§四的离线承诺随已确认支持范围同步。
-- **旧版零外联的必要条件**应写明预检发生在可能读对象的 `merge-base`、diff 和 cat-file 之前。若沿用“拒绝旧版 promisor 仓”的方案，检测须完整且失败即停止。对象完整性检查覆盖后续实际使用的端点、父树和历史对象，不能仅凭区间检查成功放行全部后续查询。具体兼容策略交给**首发验收工单**。
-- **开发计划 §二.4、§二.5、§二.6 与《蓝图》§三**的第一父证据规则交给**“明确目标分支解析与主线历史证据的使用规则”工单**，确认目标 ref、快进/foxtrot 及纯改名的产品含义。
-- **开发计划 §二.4 与 T1**补充 hooksPath 相对基准、2.25 的配置来源查询方式，以及包装器全链路保留临时 index 的要求，交给**首发验收工单**。
+- **旧版零外联的必要条件**应写明预检发生在可能读对象的 `merge-base`、diff 和 cat-file 之前。若沿用“拒绝旧版 promisor 仓”的方案，检测须完整且失败即停止。对象完整性检查覆盖后续实际使用的端点、父树和历史对象，不能仅凭区间检查成功放行全部后续查询。具体兼容策略交给**[确认 v2.0 首发支持承诺与十日验收边界](https://github.com/QZAiXH/harness-mem/issues/4)**。
+- **开发计划 §二.4、§二.5、§二.6 与《蓝图》§三**的第一父证据规则交给**[明确目标分支解析与主线历史证据的使用规则](https://github.com/QZAiXH/harness-mem/issues/8)**，确认目标 ref、快进/foxtrot 及纯改名的产品含义。
+- **开发计划 §二.4 与 T1**补充 hooksPath 相对基准、2.25 的配置来源查询方式，以及包装器全链路保留临时 index 的要求，交给**[确认 v2.0 首发支持承诺与十日验收边界](https://github.com/QZAiXH/harness-mem/issues/4)**。
 
 尚待未来实测的内容包括 Git 2.25 二进制与 2.45.0/2.45.1 预取差异、发行版回补、Windows 路径和空文件处理、includeIf/worktree 配置组合、缺 tree/commit、检查后对象变化，以及 linked worktree 中完整 Hook 包装器的 formatter/原钩子否决场景。本次已覆盖事实工单，无全版本矩阵或产品实现。
 
