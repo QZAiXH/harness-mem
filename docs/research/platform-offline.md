@@ -1,6 +1,6 @@
 # Python、Windows 与离线依赖研究事实
 
-2026-12-02，研究工单 [#3](https://github.com/QZAiXH/harness-mem/issues/3)。依据《下一代Agent记忆与自进化开发计划》§一.1、§二.1–5、T1/T3/T8，以及蓝图的跨平台离线承诺。下表为官方文档或固定源码事实，推论、实测与待验事项另行标明。候选版本供决策使用。
+2026-12-02，研究工单 [核实 Python、Windows 文件操作与离线依赖的可交付边界](https://github.com/QZAiXH/harness-mem/issues/3)。依据《下一代Agent记忆与自进化开发计划》§一.1、§二.1–5、T1/T3/T8，以及蓝图的跨平台离线承诺。下表为官方文档或固定源码事实，推论、实测与待验事项另行标明。候选版本供决策使用。
 
 | 能力 | 已核实的保证与边界 |
 |---|---|
@@ -52,9 +52,9 @@ pathspec 1.x 将接口迁至 `gitignore`，`GitWildMatchPattern` 已弃用。升
 
 应交回已有决策工单的精确问题如下。
 
-- **#4 首发支持与十日验收**。首发列明哪些 Python 补丁版本、ABI、CPU 架构和文件系统？Windows 旧补丁采用 ACL 适配还是提高门槛？允许 owner/Administrators/SYSTEM 的权限定义是否满足需求？Windows 真机验证是发布门槛还是后续接入条件？选择官方 wheel 集合还是发布端纯 Python wheel，并锁定哪组候选？Hook 外部工具由谁预装？[工单 #4](https://github.com/QZAiXH/harness-mem/issues/4)
-- **#9 事务边界**。承诺覆盖进程崩溃还是断电，哪些目录项需要同步？Git common dir 与工作树异卷时，日志内容如何复制到目标同目录临时文件再替换？哪些命令启动恢复，读者是否获取同一锁，何时允许观察中间态？Windows 目标被占用时采用何种截止和保留日志策略？异卷问题由计划的 staged_content_path 位置与 `os.replace` 跨文件系统限制推导。[P1] [工单 #9](https://github.com/QZAiXH/harness-mem/issues/9)
-- **#7 / #12 协议与验收**。检查器可依赖哪些 venv 包？明确显式基础 YAML 标签白名单及布尔规则，并选定 `PathSpec`/`GitIgnoreSpec` 与 `foo/*` 目录语义，固化跨版本样例。[工单 #7](https://github.com/QZAiXH/harness-mem/issues/7) [工单 #12](https://github.com/QZAiXH/harness-mem/issues/12)
+- 首发列明哪些 Python 补丁版本、ABI、CPU 架构和文件系统？Windows 旧补丁采用 ACL 适配还是提高门槛？允许 owner/Administrators/SYSTEM 的权限定义是否满足需求？Windows 真机验证是发布门槛还是后续接入条件？选择官方 wheel 集合还是发布端纯 Python wheel，并锁定哪组候选？Hook 外部工具由谁预装？[确认 v2.0 首发支持承诺与十日验收边界](https://github.com/QZAiXH/harness-mem/issues/4)
+- 承诺覆盖进程崩溃还是断电，哪些目录项需要同步？Git common dir 与工作树异卷时，日志内容如何复制到目标同目录临时文件再替换？哪些命令启动恢复，读者是否获取同一锁，何时允许观察中间态？Windows 目标被占用时采用何种截止和保留日志策略？异卷问题由计划的 staged_content_path 位置与 `os.replace` 跨文件系统限制推导。[P1] [明确多文件事务的写入边界、恢复时机与读取一致性](https://github.com/QZAiXH/harness-mem/issues/9)
+- 检查器可依赖哪些 venv 包？明确显式基础 YAML 标签白名单及布尔规则，并选定 `PathSpec`/`GitIgnoreSpec` 与 `foo/*` 目录语义，固化跨版本样例。[明确检查器协议与五模式回放的判定顺序](https://github.com/QZAiXH/harness-mem/issues/7) [确认规格交接与 T1–T8 的完整验收对应关系](https://github.com/QZAiXH/harness-mem/issues/12)
 
 [P1]: https://docs.python.org/3.11/library/os.html
 [P2]: https://github.com/python/cpython/blob/0c47759eee3e170e04a5dae82f12f6b375ae78f7/Modules/posixmodule.c
